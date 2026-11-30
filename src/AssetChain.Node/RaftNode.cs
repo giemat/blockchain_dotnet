@@ -258,7 +258,7 @@ public sealed class RaftNode
                 if (Role == Role.Leader && HasQuorum())
                 {
                     var error = Ledger.Validate(op);
-                    if (error is not null) return Rejected(op, error);
+                    if (error is not null) return Rejected(op, error) with { LogIndex = _lastApplied };
                     _s.Log.Add(new LogEntry { Term = _s.Term, Op = op });
                     Persist();
                     index = LastIndex;
@@ -272,7 +272,12 @@ public sealed class RaftNode
             if (leader is not null && leader != Id && !Blocked.Contains(leader))
             {
                 var res = await Forward(leader, op);
-                if (res is not null) return res;
+                if (res is not null)
+                {
+                    // Reply only after this node has applied the entry too, so that a read from this node shows the new state.
+                    for (var i = 0; i < 100 && res.LogIndex > Read(_ => _lastApplied); i++) await Task.Delay(20);
+                    return res with { Node = $"{Id} (via leader {res.Node})" };
+                }
             }
             if (DateTime.UtcNow >= deadline) return Rejected(op, "no leader with a majority is reachable from this node");
             await Task.Delay(200);
