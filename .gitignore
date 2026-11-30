@@ -1,0 +1,6 @@
+bin/
+obj/
+data/
+wallet/
+run/
+*.op.json
