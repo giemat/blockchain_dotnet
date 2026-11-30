@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AssetChain.Node", "src\Asse
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AssetChain.Cli", "src\AssetChain.Cli\AssetChain.Cli.csproj", "{D03F69C1-27FE-4383-9AFF-AFA074654D38}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AssetChain.Verifier", "src\AssetChain.Verifier\AssetChain.Verifier.csproj", "{7ABA3D17-B5EB-412D-96C2-E49E167FC88D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -32,10 +34,15 @@ Global
 		{D03F69C1-27FE-4383-9AFF-AFA074654D38}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{D03F69C1-27FE-4383-9AFF-AFA074654D38}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{D03F69C1-27FE-4383-9AFF-AFA074654D38}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7ABA3D17-B5EB-412D-96C2-E49E167FC88D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7ABA3D17-B5EB-412D-96C2-E49E167FC88D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7ABA3D17-B5EB-412D-96C2-E49E167FC88D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7ABA3D17-B5EB-412D-96C2-E49E167FC88D}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{B5307DD8-EDB6-4247-8233-2C28C248F16A} = {90357D53-26D0-441E-9290-AEF8388119B9}
 		{231B907E-AA8E-43BB-9B9B-C78141C7CDFD} = {90357D53-26D0-441E-9290-AEF8388119B9}
 		{D03F69C1-27FE-4383-9AFF-AFA074654D38} = {90357D53-26D0-441E-9290-AEF8388119B9}
+		{7ABA3D17-B5EB-412D-96C2-E49E167FC88D} = {90357D53-26D0-441E-9290-AEF8388119B9}
 	EndGlobalSection
 EndGlobal
