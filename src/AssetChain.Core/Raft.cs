@@ -14,7 +14,7 @@ public sealed class NodeState
     public List<LogEntry> Log { get; set; } = new();
 }
 
-public sealed record VoteRequest(string From, long Term, long LastLogIndex, long LastLogTerm);
+public sealed record VoteRequest(string From, long Term, long LastLogIndex, long LastLogTerm, bool PreVote);
 public sealed record VoteResponse(long Term, bool Granted);
 public sealed record AppendRequest(string From, long Term, long PrevIndex, long PrevTerm, List<LogEntry> Entries, long LeaderCommit);
 public sealed record AppendResponse(long Term, bool Success, long LastIndex);

@@ -22,7 +22,7 @@ public sealed class RaftNode
     readonly HashSet<string> _inflight = new();
     readonly Dictionary<long, (string OpId, string? Error)> _results = new();
     NodeState _s;
-    DateTime _electionDeadline, _nextHeartbeat;
+    DateTime _electionDeadline, _nextHeartbeat, _leaderContact;
     long _lastApplied;
 
     public string Id { get; }
@@ -75,7 +75,7 @@ public sealed class RaftNode
                     foreach (var p in Peers.Keys) _ = ReplicateTo(p);
                 }
             }
-            else if (now >= _electionDeadline) StartElection();
+            else if (now >= _electionDeadline) StartPreVote();
         }
     }
 
@@ -100,6 +100,28 @@ public sealed class RaftNode
         ResetElectionDeadline();
     }
 
+    // Pre-vote: an isolated node does not increase its term, so it cannot disrupt the cluster after the partition heals.
+    void StartPreVote()
+    {
+        ResetElectionDeadline();
+        var req = new VoteRequest(Id, _s.Term + 1, LastIndex, TermAt(LastIndex), true);
+        var votes = 1;
+        foreach (var peer in Peers.Keys)
+        {
+            _ = Task.Run(async () =>
+            {
+                var res = await Call<VoteResponse>(peer, "/raft/vote", req);
+                if (res is null) return;
+                lock (_gate)
+                {
+                    if (res.Term > _s.Term) { BecomeFollower(res.Term); return; }
+                    if (Role == Role.Leader || _s.Term + 1 != req.Term || !res.Granted) return;
+                    if (++votes == Majority) StartElection();
+                }
+            });
+        }
+    }
+
     void StartElection()
     {
         _s.Term++;
@@ -108,7 +130,7 @@ public sealed class RaftNode
         LeaderId = null;
         Persist();
         ResetElectionDeadline();
-        var req = new VoteRequest(Id, _s.Term, LastIndex, TermAt(LastIndex));
+        var req = new VoteRequest(Id, _s.Term, LastIndex, TermAt(LastIndex), false);
         var votes = 1;
         foreach (var peer in Peers.Keys)
         {
@@ -200,8 +222,10 @@ public sealed class RaftNode
         lock (_gate)
         {
             if (Blocked.Contains(req.From)) return null;
-            if (req.Term > _s.Term) BecomeFollower(req.Term);
             var upToDate = req.LastLogTerm > TermAt(LastIndex) || (req.LastLogTerm == TermAt(LastIndex) && req.LastLogIndex >= LastIndex);
+            if (req.PreVote)
+                return new VoteResponse(_s.Term, req.Term > _s.Term && upToDate && Role != Role.Leader && DateTime.UtcNow - _leaderContact > Lease);
+            if (req.Term > _s.Term) BecomeFollower(req.Term);
             var grant = req.Term == _s.Term && (_s.VotedFor is null || _s.VotedFor == req.From) && upToDate;
             if (grant)
             {
@@ -222,6 +246,7 @@ public sealed class RaftNode
             if (req.Term > _s.Term || Role != Role.Follower) BecomeFollower(req.Term);
             if (LeaderId != req.From) Log($"leader is {req.From} (term {req.Term})");
             LeaderId = req.From;
+            _leaderContact = DateTime.UtcNow;
             ResetElectionDeadline();
 
             if (req.PrevIndex > LastIndex || TermAt(req.PrevIndex) != req.PrevTerm)

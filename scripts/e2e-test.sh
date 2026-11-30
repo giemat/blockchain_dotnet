@@ -112,9 +112,10 @@ sleep 4
 ./ac submit t14-2.op.json --node B; echo "  T2 exit code $?"
 ./ac status
 ./ac heal
-sleep 5
+owners() { for n in A B C; do ./ac show A6 --node $n | grep -o 'owner=[a-z]*'; done; }
+for _ in $(seq 1 30); do [[ $(owners | sort -u | wc -l) -eq 1 && $(owners | wc -l) -eq 3 ]] && break; sleep 1; done
 ./ac status
-OWNERS=$(for n in A B C; do ./ac show A6 --node $n | grep -o 'owner=[a-z]*'; done | sort -u)
+OWNERS=$(owners | sort -u)
 echo "  owners after heal: $OWNERS"
 check test "$(echo "$OWNERS" | wc -l)" -eq 1
 check bash -c "./verify data/A data/B data/C --asset A6 | tail -1 | grep -q 'ALL SOURCES AGREE'"
