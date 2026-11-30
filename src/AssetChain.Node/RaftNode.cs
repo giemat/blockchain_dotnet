@@ -17,7 +17,7 @@ public sealed class RaftNode
     readonly object _gate = new();
     readonly HttpClient _http = new() { Timeout = TimeSpan.FromMilliseconds(800) };
     readonly string _statePath;
-    readonly Dictionary<string, long> _nextIndex = new(), _matchIndex = new();
+    readonly Dictionary<string, long> _nextIndex = new(), _matchIndex = new(), _commitAcked = new();
     readonly Dictionary<string, DateTime> _lastAck = new();
     readonly HashSet<string> _inflight = new();
     readonly Dictionary<long, (string OpId, string? Error)> _results = new();
@@ -186,7 +186,9 @@ public sealed class RaftNode
             if (res.Success)
             {
                 _matchIndex[peer] = Math.Max(_matchIndex[peer], req.PrevIndex + req.Entries.Count);
-                _nextIndex[peer] = _matchIndex[peer] + 1;                AdvanceCommit();
+                _nextIndex[peer] = _matchIndex[peer] + 1;
+                _commitAcked[peer] = Math.Max(_commitAcked.GetValueOrDefault(peer), Math.Min(req.LeaderCommit, req.PrevIndex + req.Entries.Count));
+                AdvanceCommit();
             }
             else _nextIndex[peer] = Math.Max(1, Math.Min(_nextIndex[peer] - 1, res.LastIndex + 1));
         }
@@ -201,6 +203,7 @@ public sealed class RaftNode
             _s.Commit = n;
             Persist();
             ApplyCommitted();
+            foreach (var p in Peers.Keys) _ = ReplicateTo(p);
             break;
         }
     }
@@ -309,17 +312,23 @@ public sealed class RaftNode
         }
 
         var until = DateTime.UtcNow + CommitTimeout;
-        while (DateTime.UtcNow < until)
+        SubmitResult? result = null;
+        while (result is null)
         {
+            if (DateTime.UtcNow >= until) return Rejected(op, "operation was not committed by a majority in time");
+            await Task.Delay(20);
             lock (_gate)
             {
                 if (index > LastIndex || TermAt(index) != term) return Rejected(op, "operation was dropped after a leader change");
                 if (_results.TryGetValue(index, out var r) && r.OpId == op.OpId)
-                    return new SubmitResult(r.Error is null ? "SUCCESS" : "REJECTED", r.Error, op.OpId, Id, index);
+                    result = new SubmitResult(r.Error is null ? "SUCCESS" : "REJECTED", r.Error, op.OpId, Id, index);
             }
-            await Task.Delay(20);
         }
-        return Rejected(op, "operation was not committed by a majority in time");
+        // Wait a short time until all reachable followers have applied the entry, so that every live node shows the new state.
+        for (var i = 0; i < 50 && !Read(_ => Peers.Keys.All(p => _commitAcked.GetValueOrDefault(p) >= index
+                 || !_lastAck.TryGetValue(p, out var t) || DateTime.UtcNow - t > Heartbeat * 3)); i++)
+            await Task.Delay(20);
+        return result;
     }
 
     SubmitResult Rejected(Operation op, string reason) => new("REJECTED", reason, op.OpId, Id, null);
