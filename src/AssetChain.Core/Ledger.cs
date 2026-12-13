@@ -12,6 +12,9 @@ public sealed class Asset
     public string Owner { get; set; } = "";
     public string Status { get; set; } = AssetStatus.Active;
     public string LastOpId { get; set; } = "";
+    public string Table { get; set; } = "";
+    public string Slot { get; set; } = "";
+    public string Price { get; set; } = "";
 }
 
 public sealed record HistoryEntry(long Seq, long LogIndex, string OpId, string Type, string AssetId, string? From, string? To, string Hash);
@@ -19,6 +22,9 @@ public sealed record HistoryEntry(long Seq, long LogIndex, string OpId, string T
 // Deterministic state machine. Every node and the verifier apply the same committed log with this code.
 public sealed class Ledger
 {
+    // Only the billiard club can issue a reservation.
+    public const string Club = "club";
+
     public Dictionary<string, string> Users { get; } = new();
     public Dictionary<string, Asset> Assets { get; } = new();
     public Dictionary<string, List<HistoryEntry>> History { get; } = new();
@@ -45,8 +51,12 @@ public sealed class Ledger
             case OpType.Issue:
                 if (string.IsNullOrWhiteSpace(op.AssetId)) return "assetId is required";
                 if (Assets.ContainsKey(op.AssetId)) return "asset with this id already exists";
-                if (op.To is null || !Users.TryGetValue(op.To, out var ownerKey)) return $"unknown user '{op.To}'";
-                if (!Crypto.Verify(ownerKey, data, op.Signature)) return "invalid signature: ISSUE must be signed by the new owner";
+                if (op.To is null || !Users.ContainsKey(op.To)) return $"unknown user '{op.To}'";
+                if (string.IsNullOrWhiteSpace(op.Table) || string.IsNullOrWhiteSpace(op.Slot)) return "table and slot are required";
+                if (Assets.Values.Any(a => a.Table == op.Table && a.Slot == op.Slot && a.Status == AssetStatus.Active))
+                    return $"table {op.Table} is already booked for {op.Slot}";
+                if (op.From != Club || !Users.TryGetValue(Club, out var clubKey)) return $"ISSUE must come from '{Club}'";
+                if (!Crypto.Verify(clubKey, data, op.Signature)) return $"invalid signature: ISSUE must be signed by '{Club}'";
                 return null;
 
             case OpType.Transfer:
@@ -80,7 +90,7 @@ public sealed class Ledger
                 Users[op.From!] = op.PublicKey!;
                 return null;
             case OpType.Issue:
-                Assets[op.AssetId!] = new Asset { Id = op.AssetId!, Owner = op.To!, LastOpId = op.OpId };
+                Assets[op.AssetId!] = new Asset { Id = op.AssetId!, Owner = op.To!, LastOpId = op.OpId, Table = op.Table!, Slot = op.Slot!, Price = op.Price ?? "" };
                 History[op.AssetId!] = new();
                 break;
             case OpType.Transfer:

@@ -43,7 +43,7 @@ foreach (var source in sources)
         {
             foreach (var h in ledger.History[asset])
                 Console.WriteLine($"   {h.Type,-9} from={h.From ?? "-",-8} to={h.To ?? "-",-8} op={h.OpId} sig=OK hash={h.Hash[..16]}");
-            Console.WriteLine($"   VERIFIED STATE: asset={asset} owner={a.Owner} status={a.Status}");
+            Console.WriteLine($"   VERIFIED STATE: asset={asset} owner={a.Owner} status={a.Status} table={a.Table} slot=\"{a.Slot}\"");
             summary = $"{a.Owner}/{a.Status}";
         }
     }

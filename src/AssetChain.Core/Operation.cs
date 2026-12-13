@@ -22,10 +22,14 @@ public sealed class Operation
     public string? To { get; set; }
     public string? Prev { get; set; }
     public string? PublicKey { get; set; }
+    public string? Table { get; set; }
+    public string? Slot { get; set; }
+    public string? Price { get; set; }
     public string? Signature { get; set; }
 
     public byte[] SigningBytes() => Encoding.UTF8.GetBytes(string.Join("\n",
-        "assetchain-v1", Type, OpId, AssetId ?? "", From ?? "", To ?? "", Prev ?? "", PublicKey ?? ""));
+        "assetchain-v2", Type, OpId, AssetId ?? "", From ?? "", To ?? "", Prev ?? "", PublicKey ?? "",
+        Table ?? "", Slot ?? "", Price ?? ""));
 }
 
 public static class Json

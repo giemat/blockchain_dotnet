@@ -31,10 +31,13 @@ try
         }
         case "issue" when pos.Count == 2:
         {
-            var owner = pos[1].ToLowerInvariant();
-            var op = new Operation { Type = OpType.Issue, AssetId = Guid.NewGuid().ToString(), To = owner };
+            var op = new Operation
+            {
+                Type = OpType.Issue, AssetId = Guid.NewGuid().ToString(), From = Ledger.Club, To = pos[1].ToLowerInvariant(),
+                Table = opt.GetValueOrDefault("table"), Slot = opt.GetValueOrDefault("slot"), Price = opt.GetValueOrDefault("price"),
+            };
             if (opt.TryGetValue("label", out var label)) SaveAlias(label!, op.AssetId);
-            return await SignAndSend(op, owner);
+            return await SignAndSend(op, opt.TryGetValue("sign-as", out var signer) ? signer!.ToLowerInvariant() : Ledger.Club);
         }
         case "transfer" when pos.Count == 4:
         case "redeem" when pos.Count == 3:
@@ -177,7 +180,7 @@ async Task<int> Show(string assetId, string? node = null)
     var asset = await Get<JsonElement?>($"/api/assets/{assetId}", node);
     if (asset is null) { Console.WriteLine($"asset {Label(assetId)} not found"); return 1; }
     var a = asset.Value;
-    Console.WriteLine($"asset {Label(assetId)}: owner={a.GetProperty("owner").GetString()} status={a.GetProperty("status").GetString()}   (read from node {a.GetProperty("node").GetString()})");
+    Console.WriteLine($"asset {Label(assetId)}: owner={a.GetProperty("owner").GetString()} status={a.GetProperty("status").GetString()} table={a.GetProperty("table").GetString()} slot=\"{a.GetProperty("slot").GetString()}\" price={a.GetProperty("price").GetString()}   (read from node {a.GetProperty("node").GetString()})");
     return 0;
 }
 
@@ -231,7 +234,8 @@ int Usage()
     Console.WriteLine("""
         usage: ac <command> [--node A|B|C]
           register <name>                        create a key in the wallet and register the user
-          issue <owner> [--label A1]             create a new ACTIVE asset for <owner>
+          issue <owner> --table 3 --slot "2026-12-20 18:00-20:00" [--price 40] [--label A1]
+                                                 the club books a table for <owner>, signed by 'club'
           transfer <asset> <from> <to>           transfer, signed by <from>
           redeem <asset> <owner>                 redeem, signed by <owner>
               options: --sign-as <user> | --unsigned   --save <file>   --no-send

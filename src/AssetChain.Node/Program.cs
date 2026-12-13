@@ -21,7 +21,7 @@ app.MapGet("/api/status", () => Results.Ok(node.Status()));
 app.MapGet("/api/users", () => Results.Ok(node.Read(n => n.Ledger.Users.ToDictionary(u => u.Key, u => u.Value))));
 app.MapGet("/api/assets", () => Results.Ok(node.Read(n => n.Ledger.Assets.Values.ToList())));
 app.MapGet("/api/assets/{assetId}", (string assetId) =>
-    node.Read(n => n.Ledger.Assets.TryGetValue(assetId, out var a) ? Results.Ok(new { a.Id, a.Owner, a.Status, a.LastOpId, node = n.Id }) : Results.NotFound()));
+    node.Read(n => n.Ledger.Assets.TryGetValue(assetId, out var a) ? Results.Ok(new { a.Id, a.Owner, a.Status, a.LastOpId, a.Table, a.Slot, a.Price, node = n.Id }) : Results.NotFound()));
 app.MapGet("/api/assets/{assetId}/history", (string assetId) =>
     node.Read(n => n.Ledger.History.TryGetValue(assetId, out var h) ? Results.Ok(h.ToList()) : Results.NotFound()));
 app.MapPost("/admin/partition", (PartitionRequest r) => { node.SetBlocked(r.Blocked); return Results.Ok(node.Status()); });

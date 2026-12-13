@@ -3,6 +3,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 FAILS=0
+SLOT="2026-12-20 18:00-20:00"
 
 step() { echo; echo "=== $*"; }
 check() { if "$@"; then echo "  PASS: $*"; else echo "  FAIL: $*"; FAILS=$((FAILS + 1)); fi; }
@@ -17,10 +18,10 @@ scripts/cluster.sh start
 sleep 5
 
 step "users"
-for u in alice bob charlie; do check ok register $u; done
+for u in club alice bob charlie; do check ok register $u; done
 
 step "T1 issue"
-check ok issue alice --label A1
+check ok issue alice --label A1 --table 1 --slot "$SLOT"
 check state A1 alice ACTIVE
 
 step "T2 owner"
@@ -46,7 +47,7 @@ check rejected transfer A1 bob charlie
 check state A1 bob REDEEMED
 
 step "T7 signatures"
-check ok issue alice --label A2
+check ok issue alice --label A2 --table 2 --slot "$SLOT"
 check ./ac keys
 check rejected transfer A2 alice bob --unsigned
 check state A2 alice ACTIVE
@@ -60,7 +61,7 @@ check rejected submit t7.op.json
 check state A2 bob ACTIVE
 
 step "T9 history"
-check ok issue alice --label A3
+check ok issue alice --label A3 --table 3 --slot "$SLOT"
 check ok transfer A3 alice bob
 check ok transfer A3 bob charlie
 check ok redeem A3 charlie
@@ -68,6 +69,13 @@ check ok redeem A3 charlie
 check bash -c "./ac history A3 | grep -E '^[1-4] ' | awk '{print \$2}' | tr '\n' ' ' | grep -qx 'ISSUE TRANSFER TRANSFER REDEEM '"
 check state A3 charlie REDEEMED
 
+
+step "club rules"
+check rejected issue alice --table 1 --slot "$SLOT" --sign-as alice
+check rejected issue alice --table 2 --slot "$SLOT"
+check rejected issue alice --slot "$SLOT"
+check ok issue bob --table 1 --slot "2026-12-20 20:00-22:00" --price 40 --label B1
+check bash -c "./ac show B1 | grep -q 'table=1 slot=\"2026-12-20 20:00-22:00\" price=40'"
 step "T10 independent verification (nodes stopped)"
 scripts/cluster.sh stop
 ./verify data/A data/B data/C --asset A3
@@ -76,7 +84,7 @@ scripts/cluster.sh start
 sleep 5
 
 step "T11 replication"
-check ok issue alice --label A4 --node A
+check ok issue alice --label A4 --table 4 --slot "$SLOT" --node A
 check ok transfer A4 alice bob --node A
 check wait_state A4 bob ACTIVE B
 check wait_state A4 bob ACTIVE C
@@ -90,7 +98,7 @@ check wait_state A4 charlie ACTIVE A
 check wait_state A4 charlie ACTIVE B
 
 step "T13 conflicting operations"
-check ok issue alice --label A5
+check ok issue alice --label A5 --table 5 --slot "$SLOT"
 ./ac transfer A5 alice bob --save t13-1.op.json --no-send
 ./ac transfer A5 alice charlie --save t13-2.op.json --no-send
 ./ac submit t13-1.op.json --node A > t13-1.out & P1=$!
@@ -102,7 +110,7 @@ OWNER=$([[ $R1 -eq 0 ]] && echo bob || echo charlie)
 for n in A B C; do check wait_state A5 $OWNER ACTIVE $n; done
 
 step "T14 partition A | B,C"
-check ok issue alice --label A6
+check ok issue alice --label A6 --table 6 --slot "$SLOT"
 for n in A B C; do check wait_state A6 alice ACTIVE $n; done
 ./ac transfer A6 alice bob --save t14-1.op.json --no-send
 ./ac transfer A6 alice charlie --save t14-2.op.json --no-send
