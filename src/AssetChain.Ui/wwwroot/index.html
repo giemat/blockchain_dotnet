@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Bilard - rezerwacje stołów</title>
+<style>
+  body { font-family: Segoe UI, Arial, sans-serif; margin: 0; background: #f1f3ef; color: #222; }
+  header { background: #0f4d2e; color: white; padding: 10px 20px; display: flex; gap: 20px; align-items: center; }
+  header h1 { font-size: 20px; margin: 0 20px 0 0; }
+  .node { background: #17673f; padding: 6px 10px; border-radius: 6px; font-size: 13px; }
+  .node b.up { color: #9dffb8; } .node b.down { color: #ff8a80; }
+  .node button { font-size: 11px; padding: 2px 6px; margin-top: 4px; }
+  main { display: grid; grid-template-columns: 430px 1fr; gap: 16px; padding: 16px; }
+  .box { background: white; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; box-shadow: 0 1px 3px #0002; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  h2 small { font-weight: normal; font-size: 12px; }
+  label { display: block; font-size: 12px; color: #555; margin-top: 6px; }
+  input, select { width: 100%; padding: 5px; box-sizing: border-box; }
+  input[type=checkbox] { width: auto; }
+  .row { display: flex; gap: 8px; } .row > * { flex: 1; }
+  button { padding: 6px 12px; margin-top: 8px; cursor: pointer; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { border-bottom: 1px solid #ddd; padding: 5px; text-align: left; }
+  tr.diff td { background: #fff4cc; }
+  tr.click:hover { background: #e8f3ec; cursor: pointer; }
+  .tables { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .felt { background: #1f7a4a; color: white; border: 6px solid #6b3f1d; border-radius: 10px; padding: 6px; min-height: 48px; font-size: 12px; }
+  .felt b { font-size: 14px; }
+  .ACTIVE { color: #11883a; font-weight: bold; } .REDEEMED { color: #8a5a00; font-weight: bold; }
+  .SUCCESS { color: #11883a; font-weight: bold; } .REJECTED, .FAILED { color: #c62828; font-weight: bold; }
+  .PREPARED { color: #666; font-weight: bold; }
+  #log > div { border-bottom: 1px solid #eee; padding: 4px 0; font-size: 13px; }
+  #log pre { background: #f6f6f6; padding: 6px; margin: 4px 0 0; white-space: pre-wrap; font-size: 12px; }
+  .mono { font-family: Consolas, monospace; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎱 Bilard: rezerwacje stołów</h1>
+  <div id="nodes" style="display:flex; gap:10px"></div>
+</header>
+
+<main>
+<div>
+  <div class="box">
+    <h2>Użytkownicy</h2>
+    <div class="row"><input id="newUser" placeholder="np. alice"><button onclick="addUser()">Dodaj</button></div>
+    <div id="users" class="mono" style="margin-top:6px"></div>
+  </div>
+
+  <div class="box">
+    <h2>Zarezerwuj stół <small>(wydaje klub, podpis kluczem 'club')</small></h2>
+    <div class="row">
+      <div><label>Dla</label><select id="issueTo" class="userSel"></select></div>
+      <div><label>Etykieta</label><input id="issueLabel" placeholder="A1"></div>
+      <div><label>Stół</label><select id="issueTable"></select></div>
+    </div>
+    <div class="row">
+      <div><label>Dzień</label><input id="issueDay" type="date"></div>
+      <div><label>Od</label><input id="issueFrom" type="time" value="18:00"></div>
+      <div><label>Do</label><input id="issueTo2" type="time" value="20:00"></div>
+      <div><label>Cena (zł)</label><input id="issuePrice" placeholder="40"></div>
+    </div>
+    <button onclick="issue()">Zarezerwuj</button>
+  </div>
+
+  <div class="box">
+    <h2>Przekaż / rozpocznij grę</h2>
+    <div class="row">
+      <div><label>Operacja</label><select id="opType"><option value="transfer">przekaż (TRANSFER)</option><option value="redeem">rozpocznij grę (REDEEM)</option></select></div>
+      <div><label>Rezerwacja</label><select id="opAsset"></select></div>
+    </div>
+    <div class="row">
+      <div><label>Od (w imieniu)</label><select id="opFrom" class="userSel"></select></div>
+      <div><label>Do</label><select id="opTo" class="userSel"></select></div>
+      <div><label>Węzeł</label><select id="opNode" class="nodeSel"></select></div>
+    </div>
+    <div class="row">
+      <div><label>Podpis</label>
+        <select id="opMode" onchange="$('opSignAs').disabled = this.value != 'signas'">
+          <option value="normal">kluczem właściciela</option>
+          <option value="nosign">bez podpisu</option>
+          <option value="signas">kluczem innego użytkownika</option>
+        </select></div>
+      <div><label>Podpisz jako</label><select id="opSignAs" class="userSel" disabled></select></div>
+    </div>
+    <div class="row">
+      <div><label>Zapisz operację jako (opcjonalnie)</label><input id="opSave" placeholder="t7"></div>
+      <div><label>&nbsp;</label><label><input type="checkbox" id="opDry"> tylko przygotuj</label></div>
+    </div>
+    <button onclick="doOp()">Wyślij</button>
+  </div>
+
+  <div class="box">
+    <h2>Zapisane operacje <small>(replay / konflikt)</small></h2>
+    <table id="saved"></table>
+    <button onclick="raceSelected()">Wyślij zaznaczone jednocześnie</button>
+  </div>
+</div>
+
+<div>
+  <div class="box">
+    <h2>Stoły <small>(aktywne rezerwacje według pierwszego działającego węzła)</small></h2>
+    <div id="tables" class="tables"></div>
+  </div>
+  <div class="box">
+    <h2>Rezerwacje na każdym węźle <small>(odświeża się co 2 s, żółte = węzły się różnią, klik = historia)</small></h2>
+    <table id="assets"></table>
+  </div>
+  <div class="box">
+    <h2>Historia <small id="histTitle"></small></h2>
+    <table id="history"></table>
+  </div>
+  <div class="box">
+    <h2>Wyniki operacji</h2>
+    <div id="log"></div>
+  </div>
+</div>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
